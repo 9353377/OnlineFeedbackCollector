@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block title %}Admin sign in{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-4">
+    <h1 class="h2 mb-3">Admin sign in</h1>
+    <form method="post" class="form-panel" novalidate>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label for="username" class="form-label">Username</label>
+        <input class="form-control" id="username" name="username" autocomplete="username" required autofocus>
+      </div>
+      <div class="mb-4">
+        <label for="password" class="form-label">Password</label>
+        <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-ink w-100" type="submit">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

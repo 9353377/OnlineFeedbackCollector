@@ -1,0 +1,7 @@
+{% extends "layout.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}
+<h1 class="hero-title">{{ code }}</h1>
+<p class="lead-text">{{ message }}</p>
+<a class="btn btn-ink" href="{{ url_for('index') }}">Back to the feedback form</a>
+{% endblock %}

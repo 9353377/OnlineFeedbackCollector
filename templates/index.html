@@ -1,0 +1,68 @@
+{% extends "layout.html" %}
+{% block title %}Share your feedback{% endblock %}
+{% block content %}
+<div class="row g-5 align-items-start">
+  <section class="col-lg-5">
+    <h1 class="hero-title">Tell us how it went.</h1>
+    <p class="lead-text">Rate your experience and leave a few lines. Every response is read by the team and
+      goes into a summary that helps decide what to fix first.</p>
+    <ul class="plain-list">
+      <li>Takes about a minute</li>
+      <li>Your email is only used if we need to follow up</li>
+      <li>Responses are visible to administrators only</li>
+    </ul>
+  </section>
+
+  <section class="col-lg-7" id="feedback">
+    <div id="success-panel" class="success-panel" hidden tabindex="-1">
+      <h2 class="h4">Feedback received</h2>
+      <p id="success-text" class="mb-3"></p>
+      <button type="button" class="btn btn-ink" id="another">Send another response</button>
+    </div>
+
+    <form id="feedback-form" class="form-panel" method="post" action="{{ url_for('submit_feedback') }}" novalidate>
+      <div class="mb-3">
+        <label for="name" class="form-label">Name</label>
+        <input type="text" class="form-control" id="name" name="name" maxlength="100" autocomplete="name" required>
+        <div class="field-error" data-error-for="name"></div>
+      </div>
+      <div class="mb-4">
+        <label for="email" class="form-label">Email</label>
+        <input type="email" class="form-control" id="email" name="email" maxlength="150" autocomplete="email" required>
+        <div class="field-error" data-error-for="email"></div>
+      </div>
+
+      <fieldset class="mb-4">
+        <legend class="form-label">Rating</legend>
+        <div class="rating-scale" role="radiogroup">
+          {% for n, label in RATING_LABELS.items() %}
+          <div class="rating-option">
+            <input type="radio" name="rating" id="rating-{{ n }}" value="{{ n }}" required>
+            <label for="rating-{{ n }}"><span class="num">{{ n }}</span><span class="txt">{{ label }}</span></label>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="field-error" data-error-for="rating"></div>
+      </fieldset>
+
+      <div class="mb-4">
+        <label for="comments" class="form-label">Comments</label>
+        <textarea class="form-control" id="comments" name="comments" rows="5" maxlength="1000" required></textarea>
+        <div class="d-flex justify-content-between">
+          <div class="field-error" data-error-for="comments"></div>
+          <small class="text-muted ms-auto" id="counter">0 / 1000</small>
+        </div>
+      </div>
+
+      <!-- Honeypot: hidden from people, bots tend to fill it -->
+      <div class="visually-hidden" aria-hidden="true">
+        <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      </div>
+
+      <div class="field-error mb-2" data-error-for="form"></div>
+      <button type="submit" class="btn btn-ink btn-lg" id="submit-btn">Send feedback</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/script.js') }}"></script>{% endblock %}

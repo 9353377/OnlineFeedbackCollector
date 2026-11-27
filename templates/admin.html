@@ -1,0 +1,121 @@
+{% extends "layout.html" %}
+{% block title %}Admin dashboard{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+  <h1 class="h2 m-0">Feedback summary</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-ink" href="{{ url_for('export_csv', q=q, rating=rating) }}">Export CSV{% if q or rating %} (filtered){% endif %}</a>
+    <a class="btn btn-outline-ink" href="{{ url_for('api_feedback') }}" target="_blank" rel="noopener">View JSON</a>
+  </div>
+</div>
+
+<section class="stat-row" aria-label="Key numbers">
+  <div><div class="stat-value">{{ stats.total }}</div><div class="stat-label">Total feedback</div></div>
+  <div><div class="stat-value">{{ stats.average }}<small> / 5</small></div><div class="stat-label">Average rating</div></div>
+  <div><div class="stat-value">{{ stats.satisfied_pct }}%</div><div class="stat-label">Rated 4 or 5</div></div>
+</section>
+
+{% if stats.total %}
+<section class="row g-4 mb-5">
+  <div class="col-lg-5"><div class="chart-panel"><h2 class="h6">Ratings given</h2><div class="chart-box"><canvas id="distChart"></canvas></div></div></div>
+  <div class="col-lg-3 col-md-5"><div class="chart-panel"><h2 class="h6">Sentiment</h2><div class="chart-box"><canvas id="sentChart"></canvas></div></div></div>
+  <div class="col-lg-4 col-md-7"><div class="chart-panel"><h2 class="h6">Last 14 days</h2><div class="chart-box"><canvas id="trendChart"></canvas></div></div></div>
+</section>
+{% endif %}
+
+<form class="row g-2 mb-3" method="get" action="{{ url_for('admin_dashboard') }}">
+  <div class="col-md-6"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search name, email or comments" aria-label="Search"></div>
+  <div class="col-md-3">
+    <select class="form-select" name="rating" aria-label="Filter by rating">
+      <option value="">All ratings</option>
+      {% for n, label in RATING_LABELS.items() %}<option value="{{ n }}" {{ 'selected' if rating == n|string }}>{{ n }} - {{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3 d-flex gap-2">
+    <button class="btn btn-ink flex-fill" type="submit">Apply</button>
+    <a class="btn btn-outline-ink flex-fill" href="{{ url_for('admin_dashboard') }}">Reset</a>
+  </div>
+</form>
+
+<p class="text-muted small mb-2">{{ matched }} {{ 'entry' if matched == 1 else 'entries' }}{% if q or rating %} match your filters{% endif %}</p>
+
+{% if rows %}
+<div class="table-responsive">
+  <table class="table feedback-table align-middle">
+    <thead><tr><th>#</th><th>Date</th><th>Name</th><th>Rating</th><th>Comments</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td class="text-nowrap">{{ r.date_submitted }}</td>
+        <td>{{ r.name }}<div class="small text-muted">{{ r.email }}</div></td>
+        <td class="text-nowrap"><span class="stars" aria-label="{{ r.rating }} out of 5">{{ '★' * r.rating }}<span class="dim">{{ '★' * (5 - r.rating) }}</span></span></td>
+        <td class="comment-cell">{{ r.comments }}</td>
+        <td>
+          <form method="post" action="{{ url_for('delete_feedback', feedback_id=r.id) }}" onsubmit="return confirm('Delete feedback #{{ r.id }}? This cannot be undone.');">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+            <button class="btn btn-sm btn-link text-danger p-0" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if pages > 1 %}
+<nav aria-label="Pages"><ul class="pagination">
+  <li class="page-item {{ 'disabled' if page == 1 }}"><a class="page-link" href="{{ url_for('admin_dashboard', page=page-1, q=q, rating=rating) }}">Previous</a></li>
+  {% for p in range(1, pages + 1) %}
+  <li class="page-item {{ 'active' if p == page }}"><a class="page-link" href="{{ url_for('admin_dashboard', page=p, q=q, rating=rating) }}">{{ p }}</a></li>
+  {% endfor %}
+  <li class="page-item {{ 'disabled' if page == pages }}"><a class="page-link" href="{{ url_for('admin_dashboard', page=page+1, q=q, rating=rating) }}">Next</a></li>
+</ul></nav>
+{% endif %}
+{% else %}
+<div class="empty-state">
+  {% if q or rating %}No feedback matches these filters. <a href="{{ url_for('admin_dashboard') }}">Clear filters</a>.
+  {% else %}No feedback yet. Share the <a href="{{ url_for('index') }}">feedback form</a> to start collecting responses.{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if stats.total %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const stats = {{ stats | tojson }};
+  const ink = '#172033', teal = '#0F766E', amber = '#E0A100', rust = '#B4472B', grey = '#9AA3B2';
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  Chart.defaults.color = ink;
+
+  new Chart(document.getElementById('distChart'), {
+    type: 'bar',
+    data: { labels: ['1 star','2 stars','3 stars','4 stars','5 stars'],
+            datasets: [{ data: Object.values(stats.distribution),
+                         backgroundColor: [rust, rust, grey, teal, teal], borderRadius: 3 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+               scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
+  });
+
+  new Chart(document.getElementById('sentChart'), {
+    type: 'doughnut',
+    data: { labels: Object.keys(stats.sentiment),
+            datasets: [{ data: Object.values(stats.sentiment), backgroundColor: [teal, grey, rust], borderWidth: 2 }] },
+    options: { maintainAspectRatio: false, cutout: '58%', plugins: { legend: { position: 'bottom' } } }
+  });
+
+  new Chart(document.getElementById('trendChart'), {
+    data: { labels: stats.trend.labels, datasets: [
+      { type: 'bar', label: 'Responses', data: stats.trend.counts, backgroundColor: '#C9D3E3', yAxisID: 'y', borderRadius: 3 },
+      { type: 'line', label: 'Average rating', data: stats.trend.averages, borderColor: amber, backgroundColor: amber,
+        yAxisID: 'y1', tension: .3, spanGaps: true, pointRadius: 3 } ] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Responses' } },
+                y1: { position: 'right', min: 1, max: 5, grid: { drawOnChartArea: false }, title: { display: true, text: 'Rating' } },
+                x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } } } }
+  });
+</script>
+{% endif %}
+{% endblock %}
